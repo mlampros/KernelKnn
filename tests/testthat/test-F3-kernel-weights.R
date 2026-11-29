@@ -207,3 +207,11 @@ testthat::test_that("h must be a positive number", {
   testthat::expect_error(KernelKnnCV(X, y, k = 3, folds = 3, h = -1, weights_function = 'gaussian', regression = TRUE), 'h must be')
   testthat::expect_silent(KernelKnn(X, NULL, y, k = 3, h = 1e-7, weights_function = 'gaussian', regression = TRUE))
 })
+
+
+testthat::test_that("the unused vector helper normalized() is removed (normalized_rows() replaces it)", {
+
+  ns = asNamespace('KernelKnn')
+  testthat::expect_false(exists('normalized', envir = ns, inherits = FALSE))
+  testthat::expect_true(exists('normalized_rows', envir = ns, inherits = FALSE))
+})

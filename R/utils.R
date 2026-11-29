@@ -1,18 +1,5 @@
 #==============================================================================================================================================
 
-#' this function normalizes the data
-#'
-#' @keywords internal
-
-normalized = function(x) {
-
-  out = (x - min(x))/(max(x) - min(x))
-
-  out
-}
-
-
-
 #' this function min-max normalizes each row of a matrix (a row of equal values becomes 0) and keeps the matrix shape
 #'
 #' @keywords internal
