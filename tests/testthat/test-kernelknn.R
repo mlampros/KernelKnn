@@ -256,7 +256,7 @@ testthat::test_that("using either a kernel or a user-defined-kernel-function (he
 
   uniform = function(W) {
 
-    W = (1/2) * abs(W)
+    W = matrix(1/2, nrow(W), ncol(W))          # the uniform kernel is constant (1/2) for |u| <= 1
 
     W = W / rowSums(W)
 
@@ -279,7 +279,7 @@ testthat::test_that("using either a kernel or a user-defined-kernel-function (he
 
   uniform = function(W) {
 
-    W = (1/2) * abs(W)
+    W = matrix(1/2, nrow(W), ncol(W))          # the uniform kernel is constant (1/2) for |u| <= 1
 
     W = W / rowSums(W)
 

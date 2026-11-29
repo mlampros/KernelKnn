@@ -13,6 +13,42 @@ normalized = function(x) {
 
 
 
+#' this function min-max normalizes each row of a matrix (a row of equal values becomes 0) and keeps the matrix shape
+#'
+#' @keywords internal
+
+normalized_rows = function(W) {
+
+  W = as.matrix(W)
+
+  mn = apply(W, 1, min)
+
+  rng = apply(W, 1, max) - mn
+
+  out = (W - mn) / rng
+
+  out[!is.na(rng) & rng == 0, ] = 0
+
+  out
+}
+
+
+
+#' this function divides each row of kernel values by its sum (a row of zeros gets equal weights)
+#'
+#' @keywords internal
+
+normalize_weights = function(W) {
+
+  all_zero = !is.na(rowSums(W)) & rowSums(abs(W)) == 0
+
+  W[all_zero, ] = 1
+
+  W / rowSums(W)
+}
+
+
+
 #' this function returns the probabilities in case of classification
 #'
 #' @keywords internal
@@ -57,7 +93,7 @@ func_tbl = function(DF, W, labels) {
 
 FUNCTION_weights = function(W_dist_matrix, weights_function, eps = 1.0e-6) {
 
-  W_dist_matrix = t(apply(W_dist_matrix, 1, normalized))
+  W_dist_matrix = normalized_rows(W_dist_matrix)
 
   W_dist_matrix = W_dist_matrix - eps
 
@@ -76,9 +112,11 @@ FUNCTION_weights = function(W_dist_matrix, weights_function, eps = 1.0e-6) {
 
 switch_secondary = function(kernel, W, h, eps = 1.0e-6) {
 
-  W = t(apply(W, 1, normalized))
+  W = normalized_rows(W)
 
   W = W - eps                                                 # add small value in case of 0's
+
+  inside = (abs(W/h) <= 1)                                    # support of the compact kernels
 
   kernel <- match.arg(kernel, c('uniform', 'triangular', 'epanechnikov', 'biweight', 'triweight', 'tricube', 'gaussian', 'cosine', 'logistic', 'gaussianSimple',
 
@@ -86,34 +124,34 @@ switch_secondary = function(kernel, W, h, eps = 1.0e-6) {
 
   switch(kernel,
 
-         uniform = {W = (1/2)* abs(W/h)},
+         uniform = {W = (1/2) * inside},
 
-         triangular = {W = (1 - abs(W/h))},
+         triangular = {W = (1 - abs(W/h)) * inside},
 
-         epanechnikov = {W = (3/4) * (1 - (W / h) ^ 2)},
+         epanechnikov = {W = (3/4) * (1 - (W / h) ^ 2) * inside},
 
-         biweight = {W = (15/16) * ((1 - ((W / h) ^ 2)) ^ 2)},
+         biweight = {W = (15/16) * ((1 - ((W / h) ^ 2)) ^ 2) * inside},
 
-         triweight = {W = (35/32) * ((1 - ((W / h) ^ 2)) ^ 3)},
+         triweight = {W = (35/32) * ((1 - ((W / h) ^ 2)) ^ 3) * inside},
 
-         tricube = {W = (70/81) * ((1 - (abs(W) ^ 3)/(h ^ 3)) ^ 3)},
+         tricube = {W = (70/81) * ((1 - (abs(W) ^ 3)/(h ^ 3)) ^ 3) * inside},
 
          gaussian = {W = (1/sqrt(2*pi)) * exp((-1/2) * ((W ^ 2)/(2*(h ^ 2))))},
 
          gaussianSimple = {W = exp(- (W / h) ^ 2)},
 
-         cosine = {W = (pi/4) * cos((pi * abs(W - 0.5))/(2*h))},
+         cosine = {W = (pi/4) * cos((pi * W)/(2*h)) * inside},
 
          logistic = {W = (1/(exp(W/h) + 2 + exp(-W/h)))},
 
-         silverman = {W = 1/2 * exp(-abs(W/h)/sqrt(2)) * sin((abs(W)/(2*h)) + (pi/4))},
+         silverman = {W = 1/2 * exp(-abs(W/h)/sqrt(2)) * sin((abs(W/h)/sqrt(2)) + (pi/4))},
 
          inverse = {W <- 1/abs(W/h)},
 
          exponential = {W = exp(- abs(W / h))},
   )
 
-  W <- W/rowSums(W)	                                           # normalize weights
+  W <- normalize_weights(W)	                                   # normalize weights (a row of zeros gets equal weights)
 
   return(W)
 }
@@ -202,7 +240,7 @@ FUN_kernels = function(kernel, W, h) {
 
     W = switch.ops(lap, MODE = s_op)
 
-    W <- W/rowSums(W)
+    W <- normalize_weights(W)
   }
 
   else {

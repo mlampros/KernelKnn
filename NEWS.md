@@ -8,6 +8,7 @@
 * `distMat.KernelKnn()` and `distMat.knn.index.dist()` accept a diagonal that mixes zeros and NA's, and reject any non-zero diagonal value (before, values such as 1 and -1 were accepted because they sum to zero).
 * The documentation now says that classification returns a matrix of class probabilities, and the `TEST_indices` error message states the requirement correctly.
 * The neighbour search now always leaves out the row itself: with duplicate rows a row could be its own neighbour, and `distMat.KernelKnn()` and `distMat.knn.index.dist()` with `minimize = FALSE` dropped each row's most similar neighbour. Neighbours at equal distance now come in index order, the `'canberra'` distance leaves out 0/0 terms (as `stats::dist()` does), only the k nearest neighbours are sorted, and the distance matrix is no longer copied. Results can change.
+* Kernel weights: a row of equal neighbour distances now gives equal weights (it gave NaN predictions), any kernel works with `k = 1` (it gave an error), the `'uniform'` kernel gives equal weights (it gave larger weights to farther neighbours), the compact kernels (uniform, triangular, epanechnikov, biweight, triweight, tricube, cosine) are 0 outside their support, so `h < 1` no longer gives negative or rising weights, and `'cosine'` and `'silverman'` use their standard formulas. A non-positive `h` now gives an error. The formulas are listed in the details of `KernelKnn()`. Results can change.
 
 
 ## KernelKnn 1.1.6
