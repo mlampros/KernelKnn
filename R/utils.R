@@ -55,13 +55,13 @@ normalize_weights = function(W) {
 
 func_tbl_dist = function(DF, Levels) {
 
-  mat = matrix(rep(0, dim(DF)[1] * length(Levels)), ncol = length(Levels), nrow = dim(DF)[1])
+  DF = as.matrix(DF)
 
-  for (i in 1:dim(DF)[1]) {
+  mat = matrix(0, nrow = nrow(DF), ncol = length(Levels))
 
-    tmp_tbl = prop.table(table(DF[i, ]))
+  for (l in seq_along(Levels)) {
 
-    mat[i, as.numeric(names(tmp_tbl))] = tmp_tbl
+    mat[, l] = rowSums(DF == Levels[l]) / ncol(DF)          # column l holds the share of the l-th level, whatever its value
   }
 
   mat
