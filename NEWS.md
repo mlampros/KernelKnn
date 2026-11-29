@@ -7,6 +7,7 @@
 * `KernelKnn()` and `knn.index.dist()` now reject `Inf` and `-Inf` values in the data, which gave made-up distances before.
 * `distMat.KernelKnn()` and `distMat.knn.index.dist()` accept a diagonal that mixes zeros and NA's, and reject any non-zero diagonal value (before, values such as 1 and -1 were accepted because they sum to zero).
 * The documentation now says that classification returns a matrix of class probabilities, and the `TEST_indices` error message states the requirement correctly.
+* The neighbour search now always leaves out the row itself: with duplicate rows a row could be its own neighbour, and `distMat.KernelKnn()` and `distMat.knn.index.dist()` with `minimize = FALSE` dropped each row's most similar neighbour. Neighbours at equal distance now come in index order, the `'canberra'` distance leaves out 0/0 terms (as `stats::dist()` does), only the k nearest neighbours are sorted, and the distance matrix is no longer copied. Results can change.
 
 
 ## KernelKnn 1.1.6
