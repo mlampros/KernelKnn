@@ -308,7 +308,7 @@ func_shuffle = function(vec, times = 10) {
 
   for (i in 1:times) {
 
-    out = sample(vec, length(vec))
+    out = vec[sample.int(length(vec))]            # same draws as sample(vec) when length(vec) > 1; a single value stays itself
   }
   out
 }
@@ -328,27 +328,24 @@ class_folds = function(folds, RESP) {
     stop(simpleError("RESP must be a factor"))
   }
 
-  clas = lapply(unique(RESP), function(x) which(RESP == x))
-
-  len = lapply(clas, function(x) length(x))
-
-  samp_vec = rep(1/folds, folds)
-
-  prop = lapply(len, function(y) sapply(1:length(samp_vec), function(x) round(y * samp_vec[x])))
-
-  repl = unlist(lapply(prop, function(x) sapply(1:length(x), function(y) rep(paste0('fold_', y), x[y]))))
-
-  spl = suppressWarnings(split(1:length(RESP), repl))
+  clas = lapply(unique(RESP), function(x) func_shuffle(which(RESP == x)))      # the indices of each class, shuffled
 
   sort_names = paste0('fold_', 1:folds)
 
-  spl = spl[sort_names]
+  idx = unlist(clas)
+
+  # the indices of the classes one after the other are dealt to the folds in turn, so that each fold receives
+  # floor or ceiling of (class size / folds) items of each class and floor or ceiling of (length(RESP) / folds) items in total
+
+  repl = factor(sort_names[(seq_along(idx) - 1) %% folds + 1], levels = sort_names)
+
+  spl = split(idx, repl)
 
   spl = lapply(spl, function(x) func_shuffle(x))           # the indices of the unique levels will be shuffled
 
   ind = t(combn(1:folds, 2))
 
-  ind1 = apply(ind, 1, function(x) length(intersect(spl[x[1]], spl[x[2]])))
+  ind1 = apply(ind, 1, function(x) length(intersect(spl[[x[1]]], spl[[x[2]]])))
 
   if (sum(ind1) > 0) {
 
