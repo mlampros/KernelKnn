@@ -142,3 +142,46 @@ testthat::test_that("func_tbl_dist() does not loop over rows with table() (much 
   testthat::expect_equal(KernelKnn:::func_tbl_dist(DF, 1:3), per_row_table(DF))
   testthat::expect_lt(t_new, 0.2 * t_ref)
 })
+
+
+testthat::test_that("distMat.KernelKnn() with TEST_indices and a full-length y uses only its training labels", {
+
+  # documented: with TEST_indices "a y of length nrow(DIST_mat) is also accepted; only its training
+  # values are used", so a full-length y must give exactly the result of its training part
+  D = as.matrix(stats::dist(f4_X))
+  test_idx = 101:150                          # all of class 3 in iris
+  n_tr = 100
+  msg = "The specified 'Levels' must match the unique 'y' labels!"
+
+  for (wf in list(NULL, "gaussian", function(W) W)) {
+    ks = if (is.null(wf)) c(1, 5, n_tr - 1) else c(2, 5, n_tr - 1)     # k = 1 with a kernel is not this test's subject
+    for (k in ks) {
+
+      # test rows hold a label (3) that the training rows do not have
+      ref = distMat.KernelKnn(D, TEST_indices = test_idx, f4_y[1:n_tr], k = k, weights_function = wf, regression = FALSE, Levels = 1:2)
+      full = distMat.KernelKnn(D, TEST_indices = test_idx, f4_y, k = k, weights_function = wf, regression = FALSE, Levels = 1:2)
+      testthat::expect_equal(full, ref)
+      testthat::expect_equal(unname(rowSums(full)), rep(1, length(test_idx)))
+
+      # placeholder test labels (NA, 0) are never used either
+      for (ph in c(NA, 0)) {
+        y_ph = f4_y
+        y_ph[test_idx] = ph
+        testthat::expect_equal(distMat.KernelKnn(D, TEST_indices = test_idx, y_ph, k = k, weights_function = wf, regression = FALSE, Levels = 1:2), ref)
+      }
+
+      # a level present only in the test part is rejected, as with the training-length y
+      testthat::expect_error(distMat.KernelKnn(D, TEST_indices = test_idx, f4_y[1:n_tr], k = k, weights_function = wf, regression = FALSE, Levels = 1:3), msg, fixed = TRUE)
+      testthat::expect_error(distMat.KernelKnn(D, TEST_indices = test_idx, f4_y, k = k, weights_function = wf, regression = FALSE, Levels = 1:3), msg, fixed = TRUE)
+    }
+  }
+
+  # regression: the test part of a full-length y is ignored as well
+  y_reg = iris$Sepal.Length
+  ref_reg = distMat.KernelKnn(D, TEST_indices = test_idx, y_reg[1:n_tr], k = 5, regression = TRUE)
+  y_reg[test_idx] = NA
+  testthat::expect_equal(distMat.KernelKnn(D, TEST_indices = test_idx, y_reg, k = 5, regression = TRUE), ref_reg)
+
+  # a training label missing from Levels is still rejected with a full-length y
+  testthat::expect_error(distMat.KernelKnn(D, TEST_indices = 121:150, f4_y, k = 5, regression = FALSE, Levels = 1:2), msg, fixed = TRUE)
+})

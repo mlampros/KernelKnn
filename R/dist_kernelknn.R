@@ -62,6 +62,7 @@ distMat.KernelKnn = function(DIST_mat, TEST_indices = NULL, y, k = 5, h = 1.0, w
   if (is.null(y)) stop('the response variable should be numeric')
   if (is.integer(y)) y = as.numeric(y)
   if (!is.numeric(y)) stop('in both regression and classification the response variable should be numeric or integer and in classification it should start from 1')
+  if (!is.null(TEST_indices) && length(y) == nrow(DIST_mat)) y = y[tr_idx]       # only the training values of a full-length y are used (and checked)
   if (!regression && is.null(Levels)) stop('In classification give the unique values of y in form of a vector')
   if (!regression && any(unique(y) < 1)) stop('the response variable values should begin from 1')
   if (!regression) {
