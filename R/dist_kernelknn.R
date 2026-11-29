@@ -3,7 +3,7 @@
 #'
 #' @param DIST_mat a distance matrix (square matrix) having a \emph{diagonal} filled with either zero's (\emph{0}) or NA's (\emph{missing values})
 #' @param TEST_indices a numeric vector specifying the indices of the test data in the distance matrix (row-wise or column-wise). If the parameter equals NULL then no test data is included in the distance matrix
-#' @param y a numeric vector (in classification the labels must be numeric from 1:Inf). It is assumed that if the \emph{TEST_indices} is not NULL then the length of \emph{y} equals to the rows of the train data \emph{( nrow(DIST_mat) - length(TEST_indices) )}, otherwise  \emph{length(y) == nrow(DIST_mat)}.
+#' @param y a numeric vector (in classification the labels must be numeric from 1:Inf). It is assumed that if the \emph{TEST_indices} is not NULL then the length of \emph{y} equals to the rows of the train data \emph{( nrow(DIST_mat) - length(TEST_indices) )} (a \emph{y} of length \emph{nrow(DIST_mat)} is also accepted; only its training values are used), otherwise  \emph{length(y) == nrow(DIST_mat)}.
 #' @param k an integer specifying the k-nearest-neighbors
 #' @param h the bandwidth (applicable if the weights_function is not NULL, defaults to 1.0)
 #' @param weights_function there are various ways of specifying the kernel function. See the details section.
@@ -12,7 +12,7 @@
 #' @param extrema if TRUE then the minimum and maximum values from the k-nearest-neighbors will be removed (can be thought as outlier removal)
 #' @param Levels a numeric vector. In case of classification the unique levels of the response variable are necessary
 #' @param minimize either TRUE or FALSE. If TRUE then lower values will be considered as relevant for the k-nearest search, otherwise higher values.
-#' @return a vector (if regression is TRUE), or a data frame with class probabilities (if regression is FALSE)
+#' @return a vector (if regression is TRUE), or a matrix with class probabilities (if regression is FALSE)
 #' @author Lampros Mouselimis
 #' @details
 #' This function takes a distance matrix (square matrix where the diagonal is filled with \emph{0} or \emph{NA}) as input. If the \emph{TEST_indices} parameter is NULL then the predictions for the train data will be returned, whereas if the \emph{TEST_indices} parameter is not NULL then the predictions for the test data will be returned.
@@ -39,20 +39,18 @@ distMat.KernelKnn = function(DIST_mat, TEST_indices = NULL, y, k = 5, h = 1.0, w
   if (!is.matrix(DIST_mat)) stop("the 'DIST_mat' parameter should be of type matrix")
   if (nrow(DIST_mat) != ncol(DIST_mat)) stop("the input 'DIST_mat' should be a square matrix with number of rows equal to number of columns")
   DIAG = diag(DIST_mat)
-  nas = all(is.na(DIAG))
-  if (nas) {
-    diag(DIST_mat) = 0 }              # set diagonal to 0.0 if equal to NA
-  else {
-    if (sum(DIAG) != 0) {
-      stop("the diagonal of the distance matrix must be a vector of zeros or NA's")
-    }
+  if (!all(is.na(DIAG) | DIAG == 0)) {
+    stop("the diagonal of the distance matrix must be a vector of zeros or NA's")
   }
+  if (anyNA(DIAG)) {
+    DIAG[is.na(DIAG)] = 0
+    diag(DIST_mat) = DIAG }           # set the NA's of the diagonal to 0.0
   if (!is.null(TEST_indices)) {
     if (!inherits(TEST_indices, c("numeric", "integer"))) stop("the 'TEST_indices' parameter should be a numeric vector")
     if (max(TEST_indices) > nrow(DIST_mat)) stop('the maximum number of the TEST_indices is greater than the rows of the input distance matrix')
     tr_idx = 1:nrow(DIST_mat)
     tr_idx = tr_idx[-TEST_indices]
-    if (!(min(TEST_indices) > max(tr_idx))) stop("The minimum index of the 'TEST_indices' parameter is greater than the maximum index of the 'DIST_mat' data! Make sure that the 'TEST_indices' consist of the last indices of the 'DIST_mat' parameter!")
+    if (!(min(TEST_indices) > max(tr_idx))) stop("The 'TEST_indices' must be the last indices of the 'DIST_mat' parameter (their minimum must be greater than every training index)!")
   }
   if (!is.numeric(k) || is.null(k) || (k >= nrow(DIST_mat)) || k < 1) stop('k must be of type integer, greater than 0 and less than nrow(DIST_mat)')
   if (abs(k - round(k)) > 0) {
@@ -74,6 +72,12 @@ distMat.KernelKnn = function(DIST_mat, TEST_indices = NULL, y, k = 5, h = 1.0, w
     }
   }
   if (extrema && k < 4) stop('k must be greater than 3 if extrema = TRUE')
+  if (is.null(TEST_indices)) {
+    check_k_neighbours(k, extrema, nrow(DIST_mat) - 1, "nrow(DIST_mat) - 1, as TEST_indices is NULL")
+  } else {
+    if (!length(y) %in% c(length(tr_idx), nrow(DIST_mat))) stop("the length of 'y' must equal the number of training rows, nrow(DIST_mat) - length(TEST_indices)")
+    check_k_neighbours(k, extrema, length(tr_idx), "nrow(DIST_mat) - length(TEST_indices)")
+  }
   if (!inherits(minimize, "logical")) stop("the 'minimize' parameter should be either TRUE or FALSE")
 
   if (extrema) {

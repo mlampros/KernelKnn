@@ -48,7 +48,7 @@ KernelKnn(
 \item{p}{a numeric value specifying the 'minkowski' order, i.e. if 'method' is set to 'minkowski'. This parameter defaults to 'k'}
 }
 \value{
-a vector (if regression is TRUE), or a data frame with class probabilities (if regression is FALSE)
+a vector (if regression is TRUE), or a matrix with class probabilities (if regression is FALSE)
 }
 \description{
 This function utilizes kernel k nearest neighbors to predict new observations

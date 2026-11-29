@@ -44,6 +44,7 @@ knn.index.dist = function(data, TEST_data = NULL, k = 5, method = 'euclidean', t
     stop("methods : 'simple_matching_coefficient', 'jaccard_coefficient' and 'Rao_coefficient' require the TEST_data to be in binary form e.g 0,1")
 
   if (!is.null(TEST_data) && ncol(data) != ncol(TEST_data)) stop('the number of columns in train and test data differ')
+  if (has_infinite(data) || (!is.null(TEST_data) && has_infinite(TEST_data))) stop('the data or the TEST_data includes infinite values (Inf or -Inf)')
 
   #----------------------------------------------------------------------------------------------------
 

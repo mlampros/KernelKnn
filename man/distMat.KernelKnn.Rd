@@ -23,7 +23,7 @@ distMat.KernelKnn(
 
 \item{TEST_indices}{a numeric vector specifying the indices of the test data in the distance matrix (row-wise or column-wise). If the parameter equals NULL then no test data is included in the distance matrix}
 
-\item{y}{a numeric vector (in classification the labels must be numeric from 1:Inf). It is assumed that if the \emph{TEST_indices} is not NULL then the length of \emph{y} equals to the rows of the train data \emph{( nrow(DIST_mat) - length(TEST_indices) )}, otherwise  \emph{length(y) == nrow(DIST_mat)}.}
+\item{y}{a numeric vector (in classification the labels must be numeric from 1:Inf). It is assumed that if the \emph{TEST_indices} is not NULL then the length of \emph{y} equals to the rows of the train data \emph{( nrow(DIST_mat) - length(TEST_indices) )} (a \emph{y} of length \emph{nrow(DIST_mat)} is also accepted; only its training values are used), otherwise  \emph{length(y) == nrow(DIST_mat)}.}
 
 \item{k}{an integer specifying the k-nearest-neighbors}
 
@@ -42,7 +42,7 @@ distMat.KernelKnn(
 \item{minimize}{either TRUE or FALSE. If TRUE then lower values will be considered as relevant for the k-nearest search, otherwise higher values.}
 }
 \value{
-a vector (if regression is TRUE), or a data frame with class probabilities (if regression is FALSE)
+a vector (if regression is TRUE), or a matrix with class probabilities (if regression is FALSE)
 }
 \description{
 kernel k-nearest-neighbors using a distance matrix

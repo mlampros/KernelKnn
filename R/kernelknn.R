@@ -16,7 +16,7 @@
 #' @param extrema if TRUE then the minimum and maximum values from the k-nearest-neighbors will be removed (can be thought as outlier removal)
 #' @param Levels a numeric vector. In case of classification the unique levels of the response variable are necessary
 #' @param p a numeric value specifying the 'minkowski' order, i.e. if 'method' is set to 'minkowski'. This parameter defaults to 'k'
-#' @return a vector (if regression is TRUE), or a data frame with class probabilities (if regression is FALSE)
+#' @return a vector (if regression is TRUE), or a matrix with class probabilities (if regression is FALSE)
 #' @author Lampros Mouselimis
 #' @details
 #' This function takes a number of arguments and it returns the predicted values. If TEST_data is NULL then the predictions for the train data will be returned, whereas if TEST_data is not NULL then the predictions for the TEST_data will be returned.
@@ -57,8 +57,15 @@ KernelKnn = function(data, TEST_data = NULL, y, k = 5, h = 1.0, method = 'euclid
   }
   if (any(is.na(data)) || any(is.na(y))) stop('the data or the response variable includes missing values')
   if (!is.null(TEST_data) && any(is.na(TEST_data))) stop('the TEST_data includes missing values')
+  if (has_infinite(data) || (!is.null(TEST_data) && has_infinite(TEST_data))) stop('the data or the TEST_data includes infinite values (Inf or -Inf)')
   if (length(y) != nrow(data)) stop('the size of the data and y differ')
   if (extrema && k < 4) stop('k must be greater than 3 if extrema = TRUE')
+  if (is.null(TEST_data)) {
+    check_k_neighbours(k, extrema, nrow(data) - 1, "nrow(data) - 1, as TEST_data is NULL")
+  } else {
+    check_k_neighbours(k, extrema, nrow(data), "nrow(data)")
+  }
+  force(p)                                     # the default p = k is evaluated before k is increased for extrema
   if (method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !sum(apply(data, 2, function(x) all(unique(x) %in% c(0,1)))) == ncol(data))
     stop("methods : 'simple_matching_coefficient', 'jaccard_coefficient' and 'Rao_coefficient' require the data to be in binary form e.g 0,1")
   if (!is.null(TEST_data) && method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !sum(apply(TEST_data, 2, function(x) all(unique(x) %in% c(0,1)))) == ncol(TEST_data))

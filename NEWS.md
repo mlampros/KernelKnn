@@ -2,6 +2,11 @@
 ## KernelKnn 1.1.7
 
 * I removed the `SystemRequirements` from the DESCRIPTION file.
+* `KernelKnn()`, `KernelKnnCV()`, `distMat.KernelKnn()` and `distMat.knn.index.dist()` now stop with a clear error when `k` (or `k + 2` with `extrema = TRUE`, or a `k` that is rounded up) exceeds the neighbours available; before, this could abort the R session. With `TEST_indices`, a `k` above the training rows or a `y` shorter than them now gives an error instead of NA predictions.
+* With `extrema = TRUE` and `method = 'minkowski'`, the default order `p` is now `k`, as documented (it was `k + 2`). Results can change in this case.
+* `KernelKnn()` and `knn.index.dist()` now reject `Inf` and `-Inf` values in the data, which gave made-up distances before.
+* `distMat.KernelKnn()` and `distMat.knn.index.dist()` accept a diagonal that mixes zeros and NA's, and reject any non-zero diagonal value (before, values such as 1 and -1 were accepted because they sum to zero).
+* The documentation now says that classification returns a matrix of class probabilities, and the `TEST_indices` error message states the requirement correctly.
 
 
 ## KernelKnn 1.1.6
