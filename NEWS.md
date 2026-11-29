@@ -12,6 +12,7 @@
 * Classification without a kernel (`weights_function = NULL`) in `KernelKnn()` and `distMat.KernelKnn()` now works with labels that are not exactly 1, 2, ..., L (for example `Levels = c(1, 3)` or `2:4`), which gave a "subscript out of bounds" error, and computes the class probabilities much faster. `Levels` must now contain exactly the unique labels of `y`: a label of `y` missing from `Levels` gives an error (before, it gave an error without a kernel and rows of probabilities that did not sum to 1 with a kernel). Results for labels 1, ..., L do not change.
 * `KernelKnnCV()` in classification now builds stratified folds whatever the order of `y`: each fold holds about the same share of every class (before, the folds were stratified only when `y` was sorted by class). The fold membership, and so the cross-validated predictions, can change.
 * `KernelKnnCV()` no longer prints to the console: its progress lines are now messages (silenced by `suppressMessages()`), the progress bar is shown only in interactive sessions, and the caller's random number state is restored after the folds are drawn with `seed_num`. Results do not change.
+* I added tests that compare the neighbours, distances and predictions of `knn.index.dist()`, `distMat.knn.index.dist()`, `KernelKnn()` and `distMat.KernelKnn()` with a base R reference (`stats::dist()` and `order()`).
 
 
 ## KernelKnn 1.1.6
