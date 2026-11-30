@@ -72,7 +72,7 @@ class kernelKnn {
 
         else if (method == "canberra") {
 
-          tmp_idx = 0.0;                                           // sum of |x - y| / (|x| + |y|) over the terms with a non-zero denominator (0/0 terms are dropped, as in stats::dist)
+          tmp_idx = 0.0;                                           // sum of |x - y| / (|x| + |y|) over the terms with a non-zero denominator (0/0 terms count as 0; unlike stats::dist, the sum is not rescaled)
 
           for (unsigned int t = 0; t < MATRIX_1st.n_cols; t++) {
 

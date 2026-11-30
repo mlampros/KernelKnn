@@ -91,14 +91,18 @@ test_that("distance matrix neighbours equal the reference with ties, duplicates,
     X <- int_data(n, 3, seed = 10 + n)
     D <- ref_dist(X, X, "manhattan")
     D[1, n - 1] <- D[n - 1, 1] <- Inf
-    D_na <- D; diag(D_na)[1] <- NA
+    D_na_all <- D; diag(D_na_all) <- NA          # an all-NA diagonal is accepted by the R wrapper
+    D_na <- D; diag(D_na)[1] <- NA               # a partly NA diagonal, sent straight to the C++ search
     for (minimize in c(TRUE, FALSE)) for (k in unique(c(1, n - 1))) {
       ref <- ref_knn(D, k, minimize = minimize)
-      for (DM in list(D, D_na)) {
+      for (DM in list(D, D_na_all)) {
         r <- distMat.knn.index.dist(DM, k = k, minimize = minimize)
         expect_equal(unname(r$train_knn_idx), ref$idx)
         expect_equal(unname(r$train_knn_dist), ref$dist)
       }
+      r <- KernelKnn:::DIST_MATRIX_knn(D_na, NULL, minimize, as.integer(k), 1L, TRUE)   # the row itself is skipped, so its diagonal value is never read
+      expect_equal(unname(r$train_knn_idx), ref$idx)
+      expect_equal(unname(r$train_knn_dist), ref$dist)
       ntr <- n - 2; tst <- (ntr + 1):n
       if (k <= ntr) {
         r <- distMat.knn.index.dist(D, TEST_indices = tst, k = k, minimize = minimize)
