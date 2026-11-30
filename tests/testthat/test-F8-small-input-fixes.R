@@ -132,12 +132,25 @@ testthat::test_that("the categorical-column check does not visit every element o
   counter$n = 0
   invisible(KernelKnn(x, NULL, y, k = 3, regression = TRUE))
   n_kknn = counter$n
+  counter$n = 0
+  invisible(KernelKnn(x, NULL, y, k = 3, regression = TRUE, transf_categ_cols = TRUE))
+  n_categ = counter$n
+  counter$n = 0
+  invisible(knn.index.dist(x, x[1:5, ], k = 3, transf_categ_cols = TRUE))
+  n_categ_idx = counter$n
 
   suppressMessages(untrace("is.factor", where = baseenv()))
 
   # one call per element (3000) before; the matrix has a single type
   testthat::expect_lt(n_idx, 100)
   testthat::expect_lt(n_kknn, 100)
+  testthat::expect_lt(n_categ, 100)
+  testthat::expect_lt(n_categ_idx, 100)
+
+  # a numeric matrix comes back unchanged from the categorical conversion
+  testthat::expect_identical(KernelKnn:::func_categorical_preds(x), x)
+  testthat::expect_equal(KernelKnn(x, NULL, y, k = 3, regression = TRUE, transf_categ_cols = TRUE),
+                         KernelKnn(x, NULL, y, k = 3, regression = TRUE))
 
   # data frames keep the per-column check
   d = data.frame(x)

@@ -248,6 +248,7 @@ FUN_kernels = function(kernel, W, h) {
 func_categorical_preds = function(prepr_categ) {
 
   if (is.character(prepr_categ)) prepr_categ = as.data.frame(prepr_categ, stringsAsFactors = TRUE)     # a character matrix
+  if (!is.data.frame(prepr_categ)) return(prepr_categ)                                                   # a numeric matrix has no categorical columns (sapply() below would visit every element)
   if (is.data.frame(prepr_categ)) {
     chr_cols = vapply(prepr_categ, is.character, logical(1))
     prepr_categ[chr_cols] = lapply(prepr_categ[chr_cols], factor)                                     # character columns are treated as factors
