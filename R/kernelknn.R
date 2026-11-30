@@ -37,7 +37,11 @@
 
 KernelKnn = function(data, TEST_data = NULL, y, k = 5, h = 1.0, method = 'euclidean', weights_function = NULL, regression = F, transf_categ_cols = F, threads = 1, extrema = F, Levels = NULL, p = k) {
 
-  categorical_data_present = sapply(data, function(x) is.factor(x) || is.character(x))
+  if (is.data.frame(data)) {
+    categorical_data_present = sapply(data, function(x) is.factor(x) || is.character(x))
+  } else {
+    categorical_data_present = is.character(data)            # a matrix has a single type
+  }
 
   if (sum(categorical_data_present) && !transf_categ_cols) stop('Categorical columns present in data. These should be either converted to numeric or the function should be run with transf_categ_cols = TRUE')
   if (!is.numeric(k) || is.null(k) || (k >= nrow(data)) || k < 1) stop('k must be of type integer, greater than 0 and less than nrow(train)')
