@@ -1,5 +1,8 @@
 # define ARMA_WARN_LEVEL 0
 # include <RcppArmadillo.h>
+# include <algorithm>
+# include <cmath>
+# include <vector>
 // [[Rcpp::depends("RcppArmadillo")]]
 // [[Rcpp::plugins(openmp)]]
 
@@ -69,7 +72,19 @@ class kernelKnn {
 
         else if (method == "canberra") {
 
-          tmp_idx = arma::as_scalar(arma::accu(arma::abs((MATRIX_1st.row(j) - MATRIX_2nd.row(i)) + eps)/(arma::abs(MATRIX_1st.row(j)) + arma::abs(MATRIX_2nd.row(i)) + eps)));                 // added 1.0e-6 otherwise rstudio crashes
+          tmp_idx = 0.0;                                           // sum of |x - y| / (|x| + |y|) over the terms with a non-zero denominator (0/0 terms count as 0; unlike stats::dist, the sum is not rescaled)
+
+          for (unsigned int t = 0; t < MATRIX_1st.n_cols; t++) {
+
+            double x = MATRIX_1st(j, t), y = MATRIX_2nd(i, t);
+
+            double denom = std::abs(x) + std::abs(y);
+
+            if (denom > 0.0) {
+
+              tmp_idx += std::abs(x - y) / denom;
+            }
+          }
         }
 
         else if (method == "braycurtis") {
@@ -204,22 +219,26 @@ class kernelKnn {
     }
 
 
-    // secondary function for the 'train_only' and 'test_only' methods [ due to ASAN errors ]
+    // put the k best of the candidate indices 'cand' first, in order (lowest distances if 'is_min', else highest).
+    // Ties are broken by the lower index (as R's order()), NaN values come last. Requires 1 <= k <= cand.size().
     //
 
-    arma::field<arma::rowvec> inner_field_func(arma::mat& MATRIX, arma::mat& MATRIX1, int i, int ITERS, int k, std::string& method, arma::mat& cov_mat, double p, double eps = 1.0e-6) {
+    static void select_k(const double *dist, std::vector<arma::uword>& cand, int k, bool is_min) {
 
-      arma::rowvec tmp_out = inner_loop(MATRIX, MATRIX1, i, ITERS, k, method, cov_mat, p, eps);
+      auto cmp = [dist, is_min](arma::uword a, arma::uword b) {
 
-      arma::uvec index_out = arma::sort_index(tmp_out, "ascend");
+        double da = dist[a], db = dist[b];
 
-      arma::field<arma::rowvec> F(2,1);
+        bool na = std::isnan(da), nb = std::isnan(db);
 
-      F(0,0) = tmp_out;
+        if (na != nb) return nb;                                         // a non-NaN value comes before a NaN
 
-      F(1,0) = arma::conv_to< arma::rowvec >::from(index_out);
+        if (!na && da != db) return is_min ? (da < db) : (da > db);
 
-      return F;
+        return a < b;
+      };
+
+      std::partial_sort(cand.begin(), cand.begin() + k, cand.end(), cmp);
     }
 
 
@@ -243,6 +262,11 @@ class kernelKnn {
 
       int ITERS = MATRIX.n_rows;
 
+      if (k < 1 || k > ITERS - 1) {                                                                     // checked on the main thread, before the parallel loop
+
+        Rcpp::stop("k must be greater than 0 and less than the number of rows of the data");
+      }
+
       knn_indices.set_size(ITERS, k);                                                                   // loop to calculate the distances for the TRAIN data [ MATRIX ]
 
       knn_distances.set_size(ITERS, k);
@@ -254,21 +278,26 @@ class kernelKnn {
       #endif
       for (i = 0; i < ITERS; i++) {
 
-        arma::field<arma::rowvec> unl_field = inner_field_func(MATRIX, MATRIX, i, ITERS, k, method, cov_mat, p, eps);
+        arma::rowvec tmp_out = inner_loop(MATRIX, MATRIX, i, ITERS, k, method, cov_mat, p, eps);
 
-        for (f = 1; f < k + 1; f++) {
+        std::vector<arma::uword> cand;                                                                  // every row except the row itself (explicitly excluded, also when a duplicate row is at distance 0)
 
-          int IDX_subset_iter = unl_field(1,0)(f);
+        cand.reserve(ITERS - 1);
 
-          #ifdef _OPENMP
-          #pragma omp atomic write
-          #endif
-          knn_indices(i,f-1) = IDX_subset_iter + 1;                                                     // 'knn_indices', 'knn_distances' : class-members (not variables) are 'shared' by default when they aren't present in the clauses [ see comment https://stackoverflow.com/questions/5891641/data-members-in-an-openmp-loop ]
+        for (int j = 0; j < ITERS; j++) {
 
-          #ifdef _OPENMP
-          #pragma omp atomic write
-          #endif
-          knn_distances(i,f-1) = unl_field(0,0)(IDX_subset_iter);
+          if (j != i) cand.push_back(j);
+        }
+
+        select_k(tmp_out.memptr(), cand, k, true);
+
+        for (f = 0; f < k; f++) {
+
+          arma::uword IDX_subset_iter = cand[f];
+
+          knn_indices(i,f) = IDX_subset_iter + 1;                                                       // 'knn_indices', 'knn_distances' : class-members, each thread writes only its own rows i
+
+          knn_distances(i,f) = tmp_out[IDX_subset_iter];
         }
       }
     }
@@ -296,6 +325,11 @@ class kernelKnn {
 
       int ITERS_TRAIN = MATRIX.n_rows;
 
+      if (k < 1 || k > ITERS_TRAIN) {                                                                   // checked on the main thread, before the parallel loop
+
+        Rcpp::stop("k must be greater than 0 and at most the number of rows of the data");
+      }
+
       knn_indices.set_size(ITERS_TEST, k);
 
       knn_distances.set_size(ITERS_TEST, k);
@@ -307,119 +341,138 @@ class kernelKnn {
       #endif
       for (i = 0; i < ITERS_TEST; i++) {
 
-        arma::field<arma::rowvec> unl_field = inner_field_func(MATRIX, TEST_DATA, i, ITERS_TRAIN, k, method, cov_mat, p, eps);
+        arma::rowvec tmp_out = inner_loop(MATRIX, TEST_DATA, i, ITERS_TRAIN, k, method, cov_mat, p, eps);
+
+        std::vector<arma::uword> cand(ITERS_TRAIN);
+
+        for (int j = 0; j < ITERS_TRAIN; j++) cand[j] = j;
+
+        select_k(tmp_out.memptr(), cand, k, true);
 
         for (f = 0; f < k; f++) {
 
-          int IDX_subset_iter = unl_field(1,0)(f);
+          arma::uword IDX_subset_iter = cand[f];
 
-          #ifdef _OPENMP
-          #pragma omp atomic write
-          #endif
           knn_indices(i,f) = IDX_subset_iter + 1;
 
-          #ifdef _OPENMP
-          #pragma omp atomic write
-          #endif
-          knn_distances(i,f) = unl_field(0,0)(IDX_subset_iter);
+          knn_distances(i,f) = tmp_out[IDX_subset_iter];
         }
       }
     }
 
 
-    // secondary function for the 'input_dist_mat' [ due to ASAN errors ]
+    // input data is a distance matrix (read only: it is R's own memory, never written)
     //
 
-    arma::field<arma::rowvec> inner_dist_field(arma::mat& DIST_MAT, bool idx_openmp_flag, arma::uvec& test_idx, double min_sort, unsigned int i, const char *asc_des) {
-
-      arma::rowvec tmp_row = DIST_MAT.row(i);                                                             // take each row IF test-indices NOT Null AND IF minimize = true THEN fill the test-indices with A MAXIMUM VALUE (so that sort_index does not pick one of the test-indices) IF minimize = false THEN fill the test-indices with a MINIMUM VALUE
-
-      if (idx_openmp_flag) {
-
-        tmp_row(test_idx).fill(min_sort);                                                                  // another option would be to use erase for the 'test_idx' (remove the 'test_idx' from 'tmp_row') so that the for-loop can run faster, however I won't be able to calculate the sorted indices correctly (especially in case of cross-validation)
-      }
-
-      arma::uvec index_out = arma::sort_index(tmp_row, asc_des);
-
-      arma::field<arma::rowvec> F(2,1);
-
-      F(0,0) = tmp_row;
-
-      F(1,0) = arma::conv_to< arma::rowvec >::from(index_out);
-
-      return F;
-    }
-
-
-    // input data is a distance matrix
-    //
-
-    void input_dist_mat(arma::mat DIST_MAT_input, Rcpp::Nullable<Rcpp::NumericVector> TEST_IDX = R_NilValue, bool is_min = true, int k = 5, int threads = 1) {
+    void input_dist_mat(const arma::mat& DIST_MAT, Rcpp::Nullable<Rcpp::NumericVector> TEST_IDX = R_NilValue, bool is_min = true, int k = 5, int threads = 1) {
 
       #ifdef _OPENMP
       omp_set_num_threads(threads);
       #endif
 
-      arma::mat& DIST_MAT = DIST_MAT_input;                                    // copy initial data (by reference), because I'll modified it
+      long long N = DIST_MAT.n_cols;
 
-      arma::uvec test_idx;
+      if ((long long) DIST_MAT.n_rows != N) {
 
-      bool idx_openmp_flag = false;
-
-      if (TEST_IDX.isNotNull()) {
-
-        idx_openmp_flag = true;
-
-        test_idx = Rcpp::as<arma::uvec>(TEST_IDX);
-
-        test_idx = test_idx - 1;                                               // adjust the indices to c++ indexing (which begins from 0)
-
-        DIST_MAT = DIST_MAT.rows(test_idx);                                    // overwrite the DIST_MAT using the test-indices (in case that TEST_IDX not NULL)
+        Rcpp::stop("the distance matrix must be square");
       }
 
-      unsigned int ROWS = DIST_MAT.n_rows;
+      std::vector<char> is_test(N, 0);
 
-      const char *asc_des = is_min ? "ascend" : "descend";
+      std::vector<arma::uword> query_rows;                                     // the rows whose neighbours are returned: the TEST_IDX rows, or every row
 
-      double min_sort = arma::datum::inf;;
+      bool idx_openmp_flag = TEST_IDX.isNotNull();
 
       if (idx_openmp_flag) {
 
-        min_sort = is_min ? arma::datum::inf : (-arma::datum::inf);             // in case of minimization of distance (and TEST_IDX not NULL) assign the max. value to train-data (and the opposite if maximization). That way I "indirectly" omit the TEST_IDX data from sorted-distance-calculation
+        Rcpp::NumericVector tst(TEST_IDX);
+
+        for (R_xlen_t t = 0; t < tst.size(); t++) {
+
+          double v = tst[t];
+
+          if (!(v >= 1 && v <= (double) N)) {
+
+            Rcpp::stop("the TEST_indices must be between 1 and nrow(DIST_mat)");
+          }
+
+          arma::uword r = (arma::uword) v - 1;                                 // adjust the indices to c++ indexing (which begins from 0)
+
+          query_rows.push_back(r);
+
+          is_test[r] = 1;
+        }
       }
 
-      int start_idx = idx_openmp_flag ? 0 : 1;
+      else {
 
-      int end_idx = idx_openmp_flag ? k : (k + 1);
+        query_rows.resize(N);
+
+        for (long long j = 0; j < N; j++) query_rows[j] = j;
+      }
+
+      std::vector<arma::uword> train_cand;                                     // with TEST_IDX: the candidate neighbours are the training columns only
+
+      if (idx_openmp_flag) {
+
+        for (long long j = 0; j < N; j++) {
+
+          if (!is_test[j]) train_cand.push_back(j);
+        }
+      }
+
+      long long avail = idx_openmp_flag ? (long long) train_cand.size() : N - 1;
+
+      if (k < 1 || (long long) k > avail) {                                    // checked on the main thread, before the parallel loop
+
+        Rcpp::stop("k must be greater than 0 and at most the number of available neighbours of the distance matrix");
+      }
+
+      long long ROWS = query_rows.size();
 
       knn_indices.set_size(ROWS, k);
 
       knn_distances.set_size(ROWS, k);
 
-      unsigned int i;
+      long long i;
 
       #ifdef _OPENMP
-      #pragma omp parallel for schedule(static) shared(ROWS, DIST_MAT, idx_openmp_flag, min_sort, test_idx, asc_des, start_idx, end_idx) private(i)
+      #pragma omp parallel for schedule(static) shared(ROWS, N, DIST_MAT, idx_openmp_flag, query_rows, train_cand, is_min, k) private(i)
       #endif
       for (i = 0; i < ROWS; i++) {
 
-        arma::field<arma::rowvec> unl_field = inner_dist_field(DIST_MAT, idx_openmp_flag, test_idx, min_sort, i, asc_des);
+        arma::uword r = query_rows[i];
 
-        for (int f = start_idx; f < end_idx; f++) {
+        std::vector<double> row(N);
 
-          int IDX_subset_iter = unl_field(1,0)(f);
+        for (long long j = 0; j < N; j++) row[j] = DIST_MAT.at(r, j);
 
-          int app_idx = idx_openmp_flag ? f : f-1;
+        std::vector<arma::uword> cand;
 
-          #ifdef _OPENMP
-          #pragma omp atomic write
-          #endif
-          knn_indices(i,app_idx) = IDX_subset_iter + 1;
+        if (idx_openmp_flag) {
 
-          #ifdef _OPENMP
-          #pragma omp atomic write
-          #endif
-          knn_distances(i,app_idx) = unl_field(0,0)(IDX_subset_iter);
+          cand = train_cand;
+        }
+
+        else {                                                                   // every column except the row itself (explicitly excluded, so that minimize = FALSE and ties at distance 0 work)
+
+          cand.reserve(N - 1);
+
+          for (long long j = 0; j < N; j++) {
+
+            if ((arma::uword) j != r) cand.push_back(j);
+          }
+        }
+
+        select_k(row.data(), cand, k, is_min);
+
+        for (int f = 0; f < k; f++) {
+
+          arma::uword IDX_subset_iter = cand[f];
+
+          knn_indices(i,f) = IDX_subset_iter + 1;
+
+          knn_distances(i,f) = row[IDX_subset_iter];
         }
       }
     }

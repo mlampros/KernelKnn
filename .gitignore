@@ -2,3 +2,6 @@ docs/
 .Rbuildignore
 .Rhistory
 docs
+src/*.o
+src/*.so
+src/*.dll

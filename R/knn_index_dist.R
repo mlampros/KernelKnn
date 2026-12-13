@@ -28,22 +28,32 @@
 
 knn.index.dist = function(data, TEST_data = NULL, k = 5, method = 'euclidean', transf_categ_cols = F, threads = 1, p = k) {
 
-  categorical_data_present = sapply(data, function(x) is.factor(x) || is.character(x))
+  if (is.data.frame(data)) {
+    categorical_data_present = sapply(data, function(x) is.factor(x) || is.character(x))
+  } else {
+    categorical_data_present = is.character(data)            # a matrix has a single type
+  }
 
   if (sum(categorical_data_present) && !transf_categ_cols) stop('Categorical columns present in data. These should be either converted to numeric or the function should be run with transf_categ_cols = TRUE')
   if (!is.numeric(k) || is.null(k) || (k >= nrow(data)) || k < 1) stop('k must be of type integer, greater than 0 and less than nrow(train)')
+  if (abs(k - round(k)) > 0) {
+    k = round(k)                                             # before the default p = k is evaluated, as in KernelKnn()
+    warning('k is float and will be rounded to : ', call. = F, expr = k)
+    if (k >= nrow(data)) stop('k must be of type integer, greater than 0 and less than nrow(train)')
+  }
   if (!is.character(method) || is.null(method) || !method %in% c('euclidean', 'manhattan', 'chebyshev', 'canberra', 'braycurtis', 'pearson_correlation', 'simple_matching_coefficient',
                                                                  'minkowski', 'hamming', 'mahalanobis', 'jaccard_coefficient', 'Rao_coefficient'))
     stop("method must be of type character and one of 'euclidean', 'manhattan', 'chebyshev', 'canberra', 'braycurtis', 'pearson_correlation', 'simple_matching_coefficient',
          'minkowski', 'hamming', 'mahalanobis', 'jaccard_coefficient', 'Rao_coefficient'")
   if (any(is.na(data))) stop('the data or the response variable includes missing values')
   if (!is.null(TEST_data) && any(is.na(TEST_data))) stop('the TEST_data includes missing values')
-  if (method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !all(unlist(lapply(1:ncol(data), function(x) sum(c(0,1) %in% unique(data[, x])) == 2))))
+  if (method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !all(unlist(lapply(1:ncol(data), function(x) all(unique(data[, x]) %in% c(0,1))))))
     stop("methods : 'simple_matching_coefficient', 'jaccard_coefficient' and 'Rao_coefficient' require the data to be in binary form e.g 0,1")
-  if (!is.null(TEST_data) && method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !all(unlist(lapply(1:ncol(TEST_data), function(x) sum(c(0,1) %in% unique(TEST_data[, x])) == 2))))
+  if (!is.null(TEST_data) && method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !all(unlist(lapply(1:ncol(TEST_data), function(x) all(unique(TEST_data[, x]) %in% c(0,1))))))
     stop("methods : 'simple_matching_coefficient', 'jaccard_coefficient' and 'Rao_coefficient' require the TEST_data to be in binary form e.g 0,1")
 
   if (!is.null(TEST_data) && ncol(data) != ncol(TEST_data)) stop('the number of columns in train and test data differ')
+  if (has_infinite(data) || (!is.null(TEST_data) && has_infinite(TEST_data))) stop('the data or the TEST_data includes infinite values (Inf or -Inf)')
 
   #----------------------------------------------------------------------------------------------------
 

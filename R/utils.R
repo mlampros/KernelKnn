@@ -1,14 +1,37 @@
 #==============================================================================================================================================
 
-#' this function normalizes the data
+#' this function min-max normalizes each row of a matrix (a row of equal values becomes 0) and keeps the matrix shape
 #'
 #' @keywords internal
 
-normalized = function(x) {
+normalized_rows = function(W) {
 
-  out = (x - min(x))/(max(x) - min(x))
+  W = as.matrix(W)
+
+  mn = apply(W, 1, min)
+
+  rng = apply(W, 1, max) - mn
+
+  out = (W - mn) / rng
+
+  out[!is.na(rng) & rng == 0, ] = 0
 
   out
+}
+
+
+
+#' this function divides each row of kernel values by its sum (a row of zeros gets equal weights)
+#'
+#' @keywords internal
+
+normalize_weights = function(W) {
+
+  all_zero = !is.na(rowSums(W)) & rowSums(abs(W)) == 0
+
+  W[all_zero, ] = 1
+
+  W / rowSums(W)
 }
 
 
@@ -19,13 +42,13 @@ normalized = function(x) {
 
 func_tbl_dist = function(DF, Levels) {
 
-  mat = matrix(rep(0, dim(DF)[1] * length(Levels)), ncol = length(Levels), nrow = dim(DF)[1])
+  DF = as.matrix(DF)
 
-  for (i in 1:dim(DF)[1]) {
+  mat = matrix(0, nrow = nrow(DF), ncol = length(Levels))
 
-    tmp_tbl = prop.table(table(DF[i, ]))
+  for (l in seq_along(Levels)) {
 
-    mat[i, as.numeric(names(tmp_tbl))] = tmp_tbl
+    mat[, l] = rowSums(DF == Levels[l]) / ncol(DF)          # column l holds the share of the l-th level, whatever its value
   }
 
   mat
@@ -57,7 +80,7 @@ func_tbl = function(DF, W, labels) {
 
 FUNCTION_weights = function(W_dist_matrix, weights_function, eps = 1.0e-6) {
 
-  W_dist_matrix = t(apply(W_dist_matrix, 1, normalized))
+  W_dist_matrix = normalized_rows(W_dist_matrix)
 
   W_dist_matrix = W_dist_matrix - eps
 
@@ -76,9 +99,11 @@ FUNCTION_weights = function(W_dist_matrix, weights_function, eps = 1.0e-6) {
 
 switch_secondary = function(kernel, W, h, eps = 1.0e-6) {
 
-  W = t(apply(W, 1, normalized))
+  W = normalized_rows(W)
 
   W = W - eps                                                 # add small value in case of 0's
+
+  inside = (abs(W/h) <= 1)                                    # support of the compact kernels
 
   kernel <- match.arg(kernel, c('uniform', 'triangular', 'epanechnikov', 'biweight', 'triweight', 'tricube', 'gaussian', 'cosine', 'logistic', 'gaussianSimple',
 
@@ -86,34 +111,34 @@ switch_secondary = function(kernel, W, h, eps = 1.0e-6) {
 
   switch(kernel,
 
-         uniform = {W = (1/2)* abs(W/h)},
+         uniform = {W = (1/2) * inside},
 
-         triangular = {W = (1 - abs(W/h))},
+         triangular = {W = (1 - abs(W/h)) * inside},
 
-         epanechnikov = {W = (3/4) * (1 - (W / h) ^ 2)},
+         epanechnikov = {W = (3/4) * (1 - (W / h) ^ 2) * inside},
 
-         biweight = {W = (15/16) * ((1 - ((W / h) ^ 2)) ^ 2)},
+         biweight = {W = (15/16) * ((1 - ((W / h) ^ 2)) ^ 2) * inside},
 
-         triweight = {W = (35/32) * ((1 - ((W / h) ^ 2)) ^ 3)},
+         triweight = {W = (35/32) * ((1 - ((W / h) ^ 2)) ^ 3) * inside},
 
-         tricube = {W = (70/81) * ((1 - (abs(W) ^ 3)/(h ^ 3)) ^ 3)},
+         tricube = {W = (70/81) * ((1 - (abs(W) ^ 3)/(h ^ 3)) ^ 3) * inside},
 
          gaussian = {W = (1/sqrt(2*pi)) * exp((-1/2) * ((W ^ 2)/(2*(h ^ 2))))},
 
          gaussianSimple = {W = exp(- (W / h) ^ 2)},
 
-         cosine = {W = (pi/4) * cos((pi * abs(W - 0.5))/(2*h))},
+         cosine = {W = (pi/4) * cos((pi * W)/(2*h)) * inside},
 
          logistic = {W = (1/(exp(W/h) + 2 + exp(-W/h)))},
 
-         silverman = {W = 1/2 * exp(-abs(W/h)/sqrt(2)) * sin((abs(W)/(2*h)) + (pi/4))},
+         silverman = {W = 1/2 * exp(-abs(W/h)/sqrt(2)) * sin((abs(W/h)/sqrt(2)) + (pi/4))},
 
          inverse = {W <- 1/abs(W/h)},
 
          exponential = {W = exp(- abs(W / h))},
   )
 
-  W <- W/rowSums(W)	                                           # normalize weights
+  W <- normalize_weights(W)	                                   # normalize weights (a row of zeros gets equal weights)
 
   return(W)
 }
@@ -202,7 +227,7 @@ FUN_kernels = function(kernel, W, h) {
 
     W = switch.ops(lap, MODE = s_op)
 
-    W <- W/rowSums(W)
+    W <- normalize_weights(W)
   }
 
   else {
@@ -221,6 +246,13 @@ FUN_kernels = function(kernel, W, h) {
 #' @importFrom stats model.matrix
 
 func_categorical_preds = function(prepr_categ) {
+
+  if (is.character(prepr_categ)) prepr_categ = as.data.frame(prepr_categ, stringsAsFactors = TRUE)     # a character matrix
+  if (!is.data.frame(prepr_categ)) return(prepr_categ)                                                   # a numeric matrix has no categorical columns (sapply() below would visit every element)
+  if (is.data.frame(prepr_categ)) {
+    chr_cols = vapply(prepr_categ, is.character, logical(1))
+    prepr_categ[chr_cols] = lapply(prepr_categ[chr_cols], factor)                                     # character columns are treated as factors
+  }
 
   less32 = sapply(prepr_categ, function(x) is.factor(x) && length(unique(x)) < 32)
   greater32 = sapply(prepr_categ, function(x) is.factor(x) && length(unique(x)) >= 32)
@@ -270,7 +302,7 @@ func_shuffle = function(vec, times = 10) {
 
   for (i in 1:times) {
 
-    out = sample(vec, length(vec))
+    out = vec[sample.int(length(vec))]            # same draws as sample(vec) when length(vec) > 1; a single value stays itself
   }
   out
 }
@@ -290,27 +322,24 @@ class_folds = function(folds, RESP) {
     stop(simpleError("RESP must be a factor"))
   }
 
-  clas = lapply(unique(RESP), function(x) which(RESP == x))
-
-  len = lapply(clas, function(x) length(x))
-
-  samp_vec = rep(1/folds, folds)
-
-  prop = lapply(len, function(y) sapply(1:length(samp_vec), function(x) round(y * samp_vec[x])))
-
-  repl = unlist(lapply(prop, function(x) sapply(1:length(x), function(y) rep(paste0('fold_', y), x[y]))))
-
-  spl = suppressWarnings(split(1:length(RESP), repl))
+  clas = lapply(unique(RESP), function(x) func_shuffle(which(RESP == x)))      # the indices of each class, shuffled
 
   sort_names = paste0('fold_', 1:folds)
 
-  spl = spl[sort_names]
+  idx = unlist(clas)
+
+  # the indices of the classes one after the other are dealt to the folds in turn, so that each fold receives
+  # floor or ceiling of (class size / folds) items of each class and floor or ceiling of (length(RESP) / folds) items in total
+
+  repl = factor(sort_names[(seq_along(idx) - 1) %% folds + 1], levels = sort_names)
+
+  spl = split(idx, repl)
 
   spl = lapply(spl, function(x) func_shuffle(x))           # the indices of the unique levels will be shuffled
 
   ind = t(combn(1:folds, 2))
 
-  ind1 = apply(ind, 1, function(x) length(intersect(spl[x[1]], spl[x[2]])))
+  ind1 = apply(ind, 1, function(x) length(intersect(spl[[x[1]]], spl[[x[2]]])))
 
   if (sum(ind1) > 0) {
 

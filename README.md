@@ -1,7 +1,7 @@
 
 [![R-CMD-check](https://github.com/mlampros/KernelKnn/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/mlampros/KernelKnn/actions/workflows/R-CMD-check.yaml)
-[![CRAN_Status_Badge](http://www.r-pkg.org/badges/version/KernelKnn)](http://cran.r-project.org/package=KernelKnn)
-[![Downloads](http://cranlogs.r-pkg.org/badges/grand-total/KernelKnn?color=blue)](http://www.r-pkg.org/pkg/KernelKnn)
+[![CRAN_Status_Badge](https://www.r-pkg.org/badges/version/KernelKnn)](https://CRAN.R-project.org/package=KernelKnn)
+[![Downloads](https://cranlogs.r-pkg.org/badges/grand-total/KernelKnn?color=blue)](https://www.r-pkg.org/pkg/KernelKnn)
 [![](https://img.shields.io/docker/automated/mlampros/kernelknn.svg)](https://hub.docker.com/r/mlampros/kernelknn)
 [![status](https://tinyverse.netlify.app/badge/KernelKnn)](https://CRAN.R-project.org/package=KernelKnn)
 

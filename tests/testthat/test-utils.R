@@ -3,25 +3,6 @@
 context("Utils testing")
 
 
-# 'normalized' function
-
-testthat::test_that("normalize data takes a vector as input and returns a vector as output", {
-
-  y = c(1:50)
-
-  testthat::expect_true(is.vector(normalized(y)))
-})
-
-testthat::test_that("the length of the input vector equals the length of the output vector", {
-
-  y = c(1:50)
-
-  output = normalized(y)
-
-  testthat::expect_true(length(y) == length(output))
-})
-
-
 # 'func_tbl_dist' function
 
 testthat::test_that("the output of the func_tbl_dist function has : same columns as the number of the unique levels, same rows as the initial matrix and all rows sum to 1.0", {

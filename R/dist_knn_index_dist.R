@@ -31,26 +31,29 @@ distMat.knn.index.dist = function(DIST_mat, TEST_indices = NULL, k = 5, threads 
   if (!is.matrix(DIST_mat)) stop("the 'DIST_mat' parameter should be of type matrix")
   if (nrow(DIST_mat) != ncol(DIST_mat)) stop("the input 'DIST_mat' should be a square matrix with number of rows equal to number of columns")
   DIAG = diag(DIST_mat)
-  nas = all(is.na(DIAG))
-  if (nas) {
-    diag(DIST_mat) = 0 }              # set diagonal to 0.0 if equal to NA
-  else {
-    if (sum(DIAG) != 0) {
-      stop("the diagonal of the distance matrix must be a vector of zeros or NA's")
-    }
+  if (!all(is.na(DIAG) | DIAG == 0)) {
+    stop("the diagonal of the distance matrix must be a vector of zeros or NA's")
   }
+  if (anyNA(DIAG)) {
+    DIAG[is.na(DIAG)] = 0
+    diag(DIST_mat) = DIAG }           # set the NA's of the diagonal to 0.0
   if (!is.null(TEST_indices)) {
     if (!inherits(TEST_indices, c("numeric", "integer"))) stop("the 'TEST_indices' parameter should be a numeric vector")
     if (max(TEST_indices) > nrow(DIST_mat)) stop('the maximum number of the TEST_indices is greater than the rows of the input distance matrix')
     tr_idx = 1:nrow(DIST_mat)
     tr_idx = tr_idx[-TEST_indices]
-    if (!(min(TEST_indices) > max(tr_idx))) stop("The minimum index of the 'TEST_indices' parameter is greater than the maximum index of the 'DIST_mat' data! Make sure that the 'TEST_indices' consist of the last indices of the 'DIST_mat' parameter!")
+    if (!(min(TEST_indices) > max(tr_idx))) stop("The 'TEST_indices' must be the last indices of the 'DIST_mat' parameter (their minimum must be greater than every training index)!")
   }
   if (!is.numeric(k) || is.null(k) || (k >= nrow(DIST_mat)) || k < 1) stop('k must be of type integer, greater than 0 and less than nrow(DIST_mat)')
   if (abs(k - round(k)) > 0) {
     k = round(k)
     warning('k is float and will be rounded to : ', call. = F, expr = k)}
   if (any(is.na(DIST_mat))) stop('the DIST_mat includes missing values')
+  if (is.null(TEST_indices)) {
+    check_k_neighbours(k, FALSE, nrow(DIST_mat) - 1, "nrow(DIST_mat) - 1, as TEST_indices is NULL")
+  } else {
+    check_k_neighbours(k, FALSE, length(tr_idx), "nrow(DIST_mat) - length(TEST_indices)")
+  }
   if (!inherits(minimize, "logical")) stop("the 'minimize' parameter should be either TRUE or FALSE")
 
   res = DIST_MATRIX_knn(DIST_mat, TEST_indices, minimize, k, threads, T)

@@ -23,7 +23,7 @@ distMat.KernelKnn(
 
 \item{TEST_indices}{a numeric vector specifying the indices of the test data in the distance matrix (row-wise or column-wise). If the parameter equals NULL then no test data is included in the distance matrix}
 
-\item{y}{a numeric vector (in classification the labels must be numeric from 1:Inf). It is assumed that if the \emph{TEST_indices} is not NULL then the length of \emph{y} equals to the rows of the train data \emph{( nrow(DIST_mat) - length(TEST_indices) )}, otherwise  \emph{length(y) == nrow(DIST_mat)}.}
+\item{y}{a numeric vector (in classification the labels must be numeric from 1:Inf). It is assumed that if the \emph{TEST_indices} is not NULL then the length of \emph{y} equals to the rows of the train data \emph{( nrow(DIST_mat) - length(TEST_indices) )} (a \emph{y} of length \emph{nrow(DIST_mat)} is also accepted; only its training values are used), otherwise  \emph{length(y) == nrow(DIST_mat)}.}
 
 \item{k}{an integer specifying the k-nearest-neighbors}
 
@@ -42,7 +42,7 @@ distMat.KernelKnn(
 \item{minimize}{either TRUE or FALSE. If TRUE then lower values will be considered as relevant for the k-nearest search, otherwise higher values.}
 }
 \value{
-a vector (if regression is TRUE), or a data frame with class probabilities (if regression is FALSE)
+a vector (if regression is TRUE), or a matrix with class probabilities (if regression is FALSE)
 }
 \description{
 kernel k-nearest-neighbors using a distance matrix
@@ -50,6 +50,8 @@ kernel k-nearest-neighbors using a distance matrix
 \details{
 This function takes a distance matrix (square matrix where the diagonal is filled with \emph{0} or \emph{NA}) as input. If the \emph{TEST_indices} parameter is NULL then the predictions for the train data will be returned, whereas if the \emph{TEST_indices} parameter is not NULL then the predictions for the test data will be returned.
 There are three possible ways to specify the weights function, 1st option : if the weights_function is NULL then a simple k-nearest-neighbor is performed. 2nd option : the weights_function is one of 'uniform', 'triangular', 'epanechnikov', 'biweight', 'triweight', 'tricube', 'gaussian', 'cosine', 'logistic', 'gaussianSimple', 'silverman', 'inverse', 'exponential'. The 2nd option can be extended by combining kernels from the existing ones (adding or multiplying). For instance, I can multiply the tricube with the gaussian kernel by giving 'tricube_gaussian_MULT' or I can add the previously mentioned kernels by giving 'tricube_gaussian_ADD'. 3rd option : a user defined kernel function
+
+The kernels are evaluated at u = (d - 1e-6) / h, where d are the k neighbour distances of a row scaled to [0, 1] (0 for the nearest, 1 for the farthest, and 0 for all of them if the k distances are equal). The compact kernels are 0 for |u| > 1: uniform 1/2, triangular 1 - |u|, epanechnikov (3/4)(1 - u^2), biweight (15/16)(1 - u^2)^2, triweight (35/32)(1 - u^2)^3, tricube (70/81)(1 - |u|^3)^3 and cosine (pi/4) cos(pi u / 2). The other kernels are gaussian (1 / sqrt(2 pi)) exp(-u^2 / 4), gaussianSimple exp(-u^2), logistic 1 / (exp(u) + 2 + exp(-u)), silverman (1/2) exp(-|u| / sqrt(2)) sin(|u| / sqrt(2) + pi/4), inverse 1 / |u| and exponential exp(-|u|). The weights of a row are its kernel values divided by their sum; if all of them are 0 (a compact kernel with a small h), the k neighbours get equal weights. The bandwidth h must be a positive number.
 }
 \examples{
 

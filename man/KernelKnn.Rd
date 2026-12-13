@@ -48,7 +48,7 @@ KernelKnn(
 \item{p}{a numeric value specifying the 'minkowski' order, i.e. if 'method' is set to 'minkowski'. This parameter defaults to 'k'}
 }
 \value{
-a vector (if regression is TRUE), or a data frame with class probabilities (if regression is FALSE)
+a vector (if regression is TRUE), or a matrix with class probabilities (if regression is FALSE)
 }
 \description{
 This function utilizes kernel k nearest neighbors to predict new observations
@@ -56,6 +56,8 @@ This function utilizes kernel k nearest neighbors to predict new observations
 \details{
 This function takes a number of arguments and it returns the predicted values. If TEST_data is NULL then the predictions for the train data will be returned, whereas if TEST_data is not NULL then the predictions for the TEST_data will be returned.
 There are three possible ways to specify the weights function, 1st option : if the weights_function is NULL then a simple k-nearest-neighbor is performed. 2nd option : the weights_function is one of 'uniform', 'triangular', 'epanechnikov', 'biweight', 'triweight', 'tricube', 'gaussian', 'cosine', 'logistic', 'gaussianSimple', 'silverman', 'inverse', 'exponential'. The 2nd option can be extended by combining kernels from the existing ones (adding or multiplying). For instance, I can multiply the tricube with the gaussian kernel by giving 'tricube_gaussian_MULT' or I can add the previously mentioned kernels by giving 'tricube_gaussian_ADD'. 3rd option : a user defined kernel function
+
+The kernels are evaluated at u = (d - 1e-6) / h, where d are the k neighbour distances of a row scaled to [0, 1] (0 for the nearest, 1 for the farthest, and 0 for all of them if the k distances are equal). The compact kernels are 0 for |u| > 1: uniform 1/2, triangular 1 - |u|, epanechnikov (3/4)(1 - u^2), biweight (15/16)(1 - u^2)^2, triweight (35/32)(1 - u^2)^3, tricube (70/81)(1 - |u|^3)^3 and cosine (pi/4) cos(pi u / 2). The other kernels are gaussian (1 / sqrt(2 pi)) exp(-u^2 / 4), gaussianSimple exp(-u^2), logistic 1 / (exp(u) + 2 + exp(-u)), silverman (1/2) exp(-|u| / sqrt(2)) sin(|u| / sqrt(2) + pi/4), inverse 1 / |u| and exponential exp(-|u|). The weights of a row are its kernel values divided by their sum; if all of them are 0 (a compact kernel with a small h), the k neighbours get equal weights. The bandwidth h must be a positive number.
 }
 \examples{
 

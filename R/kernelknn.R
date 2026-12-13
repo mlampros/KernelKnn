@@ -16,11 +16,13 @@
 #' @param extrema if TRUE then the minimum and maximum values from the k-nearest-neighbors will be removed (can be thought as outlier removal)
 #' @param Levels a numeric vector. In case of classification the unique levels of the response variable are necessary
 #' @param p a numeric value specifying the 'minkowski' order, i.e. if 'method' is set to 'minkowski'. This parameter defaults to 'k'
-#' @return a vector (if regression is TRUE), or a data frame with class probabilities (if regression is FALSE)
+#' @return a vector (if regression is TRUE), or a matrix with class probabilities (if regression is FALSE)
 #' @author Lampros Mouselimis
 #' @details
 #' This function takes a number of arguments and it returns the predicted values. If TEST_data is NULL then the predictions for the train data will be returned, whereas if TEST_data is not NULL then the predictions for the TEST_data will be returned.
 #' There are three possible ways to specify the weights function, 1st option : if the weights_function is NULL then a simple k-nearest-neighbor is performed. 2nd option : the weights_function is one of 'uniform', 'triangular', 'epanechnikov', 'biweight', 'triweight', 'tricube', 'gaussian', 'cosine', 'logistic', 'gaussianSimple', 'silverman', 'inverse', 'exponential'. The 2nd option can be extended by combining kernels from the existing ones (adding or multiplying). For instance, I can multiply the tricube with the gaussian kernel by giving 'tricube_gaussian_MULT' or I can add the previously mentioned kernels by giving 'tricube_gaussian_ADD'. 3rd option : a user defined kernel function
+#'
+#' The kernels are evaluated at u = (d - 1e-6) / h, where d are the k neighbour distances of a row scaled to [0, 1] (0 for the nearest, 1 for the farthest, and 0 for all of them if the k distances are equal). The compact kernels are 0 for |u| > 1: uniform 1/2, triangular 1 - |u|, epanechnikov (3/4)(1 - u^2), biweight (15/16)(1 - u^2)^2, triweight (35/32)(1 - u^2)^3, tricube (70/81)(1 - |u|^3)^3 and cosine (pi/4) cos(pi u / 2). The other kernels are gaussian (1 / sqrt(2 pi)) exp(-u^2 / 4), gaussianSimple exp(-u^2), logistic 1 / (exp(u) + 2 + exp(-u)), silverman (1/2) exp(-|u| / sqrt(2)) sin(|u| / sqrt(2) + pi/4), inverse 1 / |u| and exponential exp(-|u|). The weights of a row are its kernel values divided by their sum; if all of them are 0 (a compact kernel with a small h), the k neighbours get equal weights. The bandwidth h must be a positive number.
 #' @export
 #' @examples
 #'
@@ -35,14 +37,18 @@
 
 KernelKnn = function(data, TEST_data = NULL, y, k = 5, h = 1.0, method = 'euclidean', weights_function = NULL, regression = F, transf_categ_cols = F, threads = 1, extrema = F, Levels = NULL, p = k) {
 
-  categorical_data_present = sapply(data, function(x) is.factor(x) || is.character(x))
+  if (is.data.frame(data)) {
+    categorical_data_present = sapply(data, function(x) is.factor(x) || is.character(x))
+  } else {
+    categorical_data_present = is.character(data)            # a matrix has a single type
+  }
 
   if (sum(categorical_data_present) && !transf_categ_cols) stop('Categorical columns present in data. These should be either converted to numeric or the function should be run with transf_categ_cols = TRUE')
   if (!is.numeric(k) || is.null(k) || (k >= nrow(data)) || k < 1) stop('k must be of type integer, greater than 0 and less than nrow(train)')
   if (abs(k - round(k)) > 0) {
     k = round(k)
     warning('k is float and will be rounded to : ', call. = F, expr = k)}
-  if (h == 0) stop('h can be any number except for 0')
+  if (!is.numeric(h) || length(h) != 1 || is.na(h) || h <= 0) stop('h must be a positive number')
   if (!is.character(method) || is.null(method) || !method %in% c('euclidean', 'manhattan', 'chebyshev', 'canberra', 'braycurtis', 'pearson_correlation', 'simple_matching_coefficient',
                                                                  'minkowski', 'hamming', 'mahalanobis', 'jaccard_coefficient', 'Rao_coefficient'))
     stop("method must be of type character and one of 'euclidean', 'manhattan', 'chebyshev', 'canberra', 'braycurtis', 'pearson_correlation', 'simple_matching_coefficient',
@@ -53,12 +59,19 @@ KernelKnn = function(data, TEST_data = NULL, y, k = 5, h = 1.0, method = 'euclid
   if (!regression && is.null(Levels)) stop('In classification give the unique values of y in form of a vector')
   if (!regression && any(unique(y) < 1)) stop('the response variable values should begin from 1')
   if (!regression) {
-    if (!all(Levels %in% unique(y))) stop("The specified 'Levels' must match the unique 'y' labels!")
+    if (!setequal(Levels, unique(y))) stop("The specified 'Levels' must match the unique 'y' labels!")
   }
   if (any(is.na(data)) || any(is.na(y))) stop('the data or the response variable includes missing values')
   if (!is.null(TEST_data) && any(is.na(TEST_data))) stop('the TEST_data includes missing values')
+  if (has_infinite(data) || (!is.null(TEST_data) && has_infinite(TEST_data))) stop('the data or the TEST_data includes infinite values (Inf or -Inf)')
   if (length(y) != nrow(data)) stop('the size of the data and y differ')
   if (extrema && k < 4) stop('k must be greater than 3 if extrema = TRUE')
+  if (is.null(TEST_data)) {
+    check_k_neighbours(k, extrema, nrow(data) - 1, "nrow(data) - 1, as TEST_data is NULL")
+  } else {
+    check_k_neighbours(k, extrema, nrow(data), "nrow(data)")
+  }
+  force(p)                                     # the default p = k is evaluated before k is increased for extrema
   if (method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !sum(apply(data, 2, function(x) all(unique(x) %in% c(0,1)))) == ncol(data))
     stop("methods : 'simple_matching_coefficient', 'jaccard_coefficient' and 'Rao_coefficient' require the data to be in binary form e.g 0,1")
   if (!is.null(TEST_data) && method %in% c('simple_matching_coefficient', 'jaccard_coefficient', 'Rao_coefficient') && !sum(apply(TEST_data, 2, function(x) all(unique(x) %in% c(0,1)))) == ncol(TEST_data))
