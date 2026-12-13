@@ -1,8 +1,8 @@
 Package: KernelKnn
 Type: Package
 Title: Kernel k Nearest Neighbors
-Version: 1.1.6
-Date: 2025-09-14
+Version: 1.1.7
+Date: 2026-12-13
 Authors@R: c( person(given = "Lampros", family = "Mouselimis", email = "mouselimislampros@gmail.com", role = c("aut", "cre"), comment = c(ORCID = "0000-0002-8024-1546")), person(given = "Matthew", family = "Parks", email = "parksmatthewm@gmail.com", role = "ctb", comment = "Github Contributor") )
 BugReports: https://github.com/mlampros/KernelKnn/issues
 URL: https://github.com/mlampros/KernelKnn, https://mlampros.github.io/KernelKnn/
