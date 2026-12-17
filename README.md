@@ -129,8 +129,8 @@ If you use the **KernelKnn** R package in your paper or research please cite [ht
 @Manual{,
   title = {{KernelKnn}: Kernel k Nearest Neighbors},
   author = {Lampros Mouselimis},
-  year = {2025},
-  note = {R package version 1.1.6},
+  year = {2026},
+  note = {R package version 1.1.7},
   url = {https://CRAN.R-project.org/package=KernelKnn},
 }
 ```
