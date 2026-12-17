@@ -23,14 +23,17 @@ jobs:
 
     steps:
       - name: Check Out Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - id: string
         uses: ASzc/change-string-case-action@v6
         with:
           string: ${{ github.event.repository.name }}
 
+      # Pull requests (e.g. from Dependabot) get no secrets: they only build the image,
+      # without logging in, pushing it or updating the Docker Hub description.
       - name: Login to Docker Hub
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           username: ${{ github.repository_owner }}
@@ -47,12 +50,14 @@ jobs:
           build-args: BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           file: ./Dockerfile
           builder: ${{ steps.buildx.outputs.name }}
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
+          secrets: github_pat=${{ secrets.GITHUB_TOKEN }}
           tags: ${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:rstudiodev
           cache-from: type=registry,ref=${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:buildcache
-          cache-to: type=registry,ref=${{ github.repository_owner }}/${{ steps.string.outputs.lowercase }}:buildcache,mode=max
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}/{1}:buildcache,mode=max', github.repository_owner, steps.string.outputs.lowercase) || '' }}
 
       - name: Update Docker Hub Description
+        if: github.event_name != 'pull_request'
         uses: peter-evans/dockerhub-description@v4
         with:
           username: ${{ github.repository_owner }}

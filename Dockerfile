@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM rocker/rstudio:devel
 LABEL maintainer='Lampros Mouselimis'
 
@@ -22,6 +23,7 @@ ADD http://www.random.org/strings/?num=10&len=8&digits=on&upperalpha=on&loweralp
 ARG BUILD_DATE
 
 RUN echo "$BUILD_DATE"
-RUN R -e "remotes::install_github('mlampros/KernelKnn', upgrade = 'always', dependencies = TRUE, repos = 'https://cloud.r-project.org/')"
+# GITHUB_PAT (the workflow's GITHUB_TOKEN, mounted only for this step) avoids GitHub's rate limit for calls without a token
+RUN --mount=type=secret,id=github_pat GITHUB_PAT="$(cat /run/secrets/github_pat 2>/dev/null)" R -e "remotes::install_github('mlampros/KernelKnn', upgrade = 'always', dependencies = TRUE, repos = 'https://cloud.r-project.org/')"
 
 ENV USER=rstudio
