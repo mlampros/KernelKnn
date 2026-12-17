@@ -50,13 +50,19 @@ jobs:
       - name: R version
         run: R --version | head -n 1
 
+      # pak also installs the system libraries the R packages need (apt on Ubuntu, dnf on
+      # Fedora), e.g. libuv for fs, which testthat needs through pkgload.
       - name: Install dependencies (Depends, Imports, LinkingTo) and testthat
         shell: Rscript {0}
+        env:
+          PKG_SYSREQS: "true"
         run: |
           options(repos = c(CRAN = "https://cloud.r-project.org"), Ncpus = max(1L, parallel::detectCores()))
-          if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
-          remotes::install_deps(".", dependencies = c("Depends", "Imports", "LinkingTo"), upgrade = "never")
-          if (!requireNamespace("testthat", quietly = TRUE)) install.packages("testthat")
+          install.packages("pak", repos = sprintf("https://r-lib.github.io/p/pak/stable/%s/%s/%s",
+                                                  .Platform$pkgType, R.Version()$os, R.Version()$arch))
+          pak::local_install_deps(".", dependencies = c("Depends", "Imports", "LinkingTo"), upgrade = FALSE)
+          pak::pkg_install("testthat", upgrade = FALSE)
+          if (!requireNamespace("testthat", quietly = TRUE)) stop("testthat could not be installed (see the log above)")
 
       - name: R CMD build and check
         run: |
