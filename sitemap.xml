@@ -13,6 +13,7 @@
 <url><loc>https://mlampros.github.io/KernelKnn/reference/FUN_kernels.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/KernelKnn.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/KernelKnnCV.html</loc></url>
+<url><loc>https://mlampros.github.io/KernelKnn/reference/check_k_neighbours.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/class_folds.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/distMat.KernelKnn.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/distMat.knn.index.dist.html</loc></url>
@@ -20,10 +21,12 @@
 <url><loc>https://mlampros.github.io/KernelKnn/reference/func_shuffle.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/func_tbl.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/func_tbl_dist.html</loc></url>
+<url><loc>https://mlampros.github.io/KernelKnn/reference/has_infinite.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/index.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/ionosphere.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/knn.index.dist.html</loc></url>
-<url><loc>https://mlampros.github.io/KernelKnn/reference/normalized.html</loc></url>
+<url><loc>https://mlampros.github.io/KernelKnn/reference/normalize_weights.html</loc></url>
+<url><loc>https://mlampros.github.io/KernelKnn/reference/normalized_rows.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/regr_folds.html</loc></url>
 <url><loc>https://mlampros.github.io/KernelKnn/reference/switch.ops.html</loc></url>
 </urlset>
