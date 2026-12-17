@@ -45,7 +45,7 @@ jobs:
       _R_CHECK_FORCE_SUGGESTS_: "false"
       _R_CHECK_CRAN_INCOMING_: "false"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: R version
         run: R --version | head -n 1
